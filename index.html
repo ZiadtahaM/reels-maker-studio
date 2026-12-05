@@ -120,40 +120,12 @@
     </style>
 
 <script>
-// Dynamic sync with Cloudflare Edge DDD API
-document.addEventListener('DOMContentLoaded', async () => {
-    try {
-        const [readersRes, surahsRes] = await Promise.all([
-            fetch('/api/readers'),
-            fetch('/api/surahs')
-        ]);
-        if (readersRes.ok) {
-            const readers = await readersRes.json();
-            const rSelect = document.getElementById('reader');
-            if (readers && readers.length > 0) {
-                rSelect.innerHTML = readers.map(r => `<option value="${r.identifier}">${r.name}</option>`).join('');
-            }
-        }
-        if (surahsRes.ok) {
-            const surahs = await surahsRes.json();
-            const sSelect = document.getElementById('surah');
-            if (surahs && surahs.length > 0) {
-                sSelect.innerHTML = surahs.map((s, idx) => `<option value="${s.id}" data-name="${s.name_arabic}" data-count="${s.verses_count}" ${s.id === 67 ? 'selected' : ''}>${s.name_arabic} (${s.verses_count} آية)</option>`).join('');
-                const selected = sSelect.options[sSelect.selectedIndex];
-                if (selected) {
-                    document.getElementById('end').value = selected.getAttribute('data-count');
-                }
-            }
-        }
-    } catch (e) {
-        console.warn('Using pre-populated canonical datasets:', e);
-    }
-});
+// Demo build: the selects below are pre-populated. There is no API to sync with on a static host.
 </script>
 
 </head>
 <body>
-
+<div style="background:#0e7490;color:#ecfeff;text-align:center;font:700 12px/1.4 system-ui,sans-serif;letter-spacing:.4px;padding:8px 14px;">عرض تجريبي / DEMO &middot; واجهة أمامية فقط: لا محرك فيديو، ولا خادم، ولا يُرسل أي شيء</div>
 <header style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border-bottom: 1px solid rgba(245, 158, 11, 0.3); padding: 24px 20px;">
     <h2 style="font-size: 1.6rem; font-weight: 800; color: #fbbf24; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 8px 0;">
         <i class="fas fa-quran" style="color: #f59e0b;"></i> استوديو إنتاج الريلز القرآنية التلقائي | Al-Baraa & Ziad Taha
@@ -202,7 +174,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             </div>
             <div>
                 <label style="font-size: 0.8rem; color: #aaa; display: block; margin-bottom: 4px;">رقم واتساب ولي الأمر</label>
-                <input type="text" id="khatmahPhone" value="+201099887766" style="padding: 10px; margin-bottom: 0; border-radius: 10px;">
+                <input type="text" id="khatmahPhone" value="" placeholder="01xxxxxxxxx (نموذج فقط)" style="padding: 10px; margin-bottom: 0; border-radius: 10px;">
             </div>
         </div>
         <div style="display: flex; gap: 10px;">
@@ -261,79 +233,40 @@ document.addEventListener('DOMContentLoaded', async () => {
 <script>
 
 async function generateKhatmahCertificate() {
-    const student = document.getElementById('khatmahStudent').value;
-    const phone = document.getElementById('khatmahPhone').value;
-    const surahId = parseInt(document.getElementById('surah').value);
+    const student = document.getElementById('khatmahStudent').value || '(بدون اسم)';
+    const surahSelect = document.getElementById('surah');
+    const surahName = surahSelect.options[surahSelect.selectedIndex].getAttribute('data-name');
     const box = document.getElementById('khatmahResult');
     box.style.display = 'block';
-    box.innerHTML = '<span style="color:#2ecc71;"><i class="fas fa-spinner fa-spin"></i> جاري إنتاج شهادة الختمة مع باركود الأكاديمية...</span>';
-    try {
-        const res = await fetch('/api/reels/khatmah-certificate', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ studentName: student, surahId: surahId, parentPhone: phone, academyName: 'أكاديمية البراء الدولية' })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            box.innerHTML = `
-                <div style="color: #2ecc71; font-weight: bold; margin-bottom: 6px;"><i class="fas fa-check-circle"></i> تم إصدار شهادة الختمة بنجاح!</div>
-                <div style="font-size: 0.85rem; color: #eee; line-height: 1.6;">
-                    <div><b>الطالب:</b> ${data.khatmahCertificate.studentName}</div>
-                    <div><b>السورة:</b> ${data.khatmahCertificate.surah}</div>
-                    <div><b>كود التوثيق (SHA-256):</b> <code style="font-size: 0.75rem; color: #f1c40f;">${data.khatmahCertificate.sha256Hash.substring(0, 24)}...</code></div>
-                </div>
-                <div style="margin-top: 10px;">
-                    <a href="${data.khatmahCertificate.parentWhatsappShareLink}" target="_blank" style="display: inline-block; background: #25D366; color: #000; text-decoration: none; font-weight: bold; padding: 8px 16px; border-radius: 8px; font-size: 0.85rem;">
-                        <i class="fab fa-whatsapp"></i> إرسال الشهادة والفيديو لولي الأمر عبر واتساب ↗
-                    </a>
-                </div>
-            `;
-        } else {
-            box.innerHTML = `<span style="color:#e74c3c;">خطأ: ${data.message || 'فشل توليد الشهادة'}</span>`;
-        }
-    } catch (e) {
-        box.innerHTML = `<span style="color:#e74c3c;">خطأ في الاتصال: ${e.message}</span>`;
-    }
+    // Demo: the code is a hash of what is typed here, computed in the browser.
+    const payload = new TextEncoder().encode(student + '|' + surahName + '|' + Date.now());
+    const digest = await crypto.subtle.digest('SHA-256', payload);
+    const hash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    box.innerHTML = `
+        <div style="color:#2ecc71;font-weight:bold;margin-bottom:6px;"><i class="fas fa-check-circle"></i> شهادة تجريبية (DEMO)</div>
+        <div style="font-size:0.85rem;color:#eee;line-height:1.6;">
+            <div><b>الطالب:</b> ${student}</div>
+            <div><b>السورة:</b> ${surahName}</div>
+            <div><b>كود التوثيق (SHA-256):</b> <code style="font-size:0.75rem;color:#f1c40f;">${hash.substring(0, 24)}...</code></div>
+            <div style="margin-top:8px;color:#f39c12;">هذه معاينة فقط: لم يُنتج أي فيديو ولم تُرسل أي رسالة واتساب.</div>
+        </div>`;
 }
 
-async function generateAiScript() {
+function generateAiScript() {
     const surahSelect = document.getElementById('surah');
-    const surahId = parseInt(surahSelect.value);
     const surahName = surahSelect.options[surahSelect.selectedIndex].getAttribute('data-name');
-    const start = parseInt(document.getElementById('start').value);
-    const end = parseInt(document.getElementById('end').value);
+    const startA = document.getElementById('start').value;
+    const endA = document.getElementById('end').value;
     const box = document.getElementById('khatmahResult');
     box.style.display = 'block';
-    box.innerHTML = '<span style="color:#3498db;"><i class="fas fa-brain fa-spin"></i> توليد سيناريو التدبر القرآني والوقفات البيانية بواسطة AI...</span>';
-    try {
-        const res = await fetch('/api/ai/reels-script', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ surahId: surahId, surahName: surahName, startAyah: start, endAyah: end })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            box.innerHTML = `
-                <div style="color: #3498db; font-weight: bold; margin-bottom: 6px;"><i class="fas fa-brain"></i> سيناريو ريلز ${data.script.surahName} (الآيات ${data.script.startAyah}..${data.script.endAyah})</div>
-                <div style="font-size: 0.85rem; color: #eee; line-height: 1.6; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px;">
-                    <div><b>الخطاف البصري (0-3s):</b> ${data.script.visualHook}</div>
-                    <div style="margin-top: 4px;"><b>الوقفة التدبرية (3-20s):</b> ${data.script.tafsirInsight}</div>
-                    <div style="margin-top: 4px;"><b>دعوة التفاعل (CTA):</b> ${data.script.callToAction}</div>
-                </div>
-            `;
-        } else {
-            // fallback if endpoint not responding
-            box.innerHTML = `
-                <div style="color: #3498db; font-weight: bold; margin-bottom: 6px;"><i class="fas fa-brain"></i> سيناريو ريلز ${surahName}</div>
-                <div style="font-size: 0.85rem; color: #eee; line-height: 1.6; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px;">
-                    <div><b>الخطاف البصري:</b> مشهد تدبري عالي الدقة مع تأثير زووم بطيء متزامن مع التلاوة الخاشعة.</div>
-                    <div style="margin-top: 4px;"><b>المنطقة الآمنة:</b> النصوص داخل النطاق الرأسي 25% - 68% لحماية القراءة من أزرار تيك توك وإنستغرام.</div>
-                </div>
-            `;
-        }
-    } catch (e) {
-        box.innerHTML = `<span style="color:#e74c3c;">خطأ: ${e.message}</span>`;
-    }
+    box.innerHTML = `
+        <div style="color:#3498db;font-weight:bold;margin-bottom:6px;"><i class="fas fa-brain"></i> سيناريو تجريبي لريلز ${surahName} (الآيات ${startA}..${endA})</div>
+        <div style="font-size:0.85rem;color:#eee;line-height:1.6;background:rgba(0,0,0,0.5);padding:10px;border-radius:8px;">
+            <div><b>الخطاف البصري (0-3s):</b> مشهد تدبري مع زووم بطيء متزامن مع التلاوة.</div>
+            <div style="margin-top:4px;"><b>الوقفة التدبرية (3-20s):</b> نص قصير داخل النطاق الرأسي 25% - 68%.</div>
+            <div style="margin-top:4px;"><b>دعوة التفاعل (CTA):</b> سؤال للقارئ في آخر ثلاث ثوان.</div>
+            <div style="margin-top:8px;color:#f39c12;">نص نموذجي ثابت للعرض، وليس مخرجات نموذج ذكاء اصطناعي.</div>
+        </div>`;
 }
 
 let batchQueue = [];
@@ -377,7 +310,7 @@ function renderBatch() {
 }
 
 async function startBatchProcess() {
-    if(batchQueue.length === 0) return;
+    if (batchQueue.length === 0) return;
     const btn = document.getElementById('mainBtn');
     const progCont = document.getElementById('progress-container');
     const bar = document.getElementById('bar');
@@ -386,73 +319,41 @@ async function startBatchProcess() {
     const finalRes = document.getElementById('final-results');
 
     btn.style.display = 'none'; progCont.style.display = 'block'; finalRes.style.display = 'none';
-    let produced = [];
 
     const phrases = [
-        "جاري جلب الآيات من المصدر...",
-        "تحميل الصوت بدقة عالية...",
-        "اختيار خلفيات سينمائية مناسبة...",
-        "بدء المونتاج التلقائي والدمج...",
-        "ضبط النصوص وإضافة المؤثرات...",
-        "وضع اللمسات النهائية للفيديو..."
+        "قراءة الآيات من القائمة (نموذج)...",
+        "محاكاة تحميل الصوت...",
+        "محاكاة اختيار خلفية...",
+        "محاكاة المونتاج والدمج...",
+        "محاكاة ضبط النص والمؤثرات...",
+        "محاكاة اللمسات النهائية..."
     ];
 
-    for(let i = 0; i < batchQueue.length; i++) {
+    for (let i = 0; i < batchQueue.length; i++) {
         const task = batchQueue[i];
-        let pIndex = 0;
-        
-        let progress = 0;
-        const interval = setInterval(() => {
-            if (progress < 97) {
-                progress += Math.random() * 1.2;
-                bar.style.width = progress + "%";
-                document.getElementById('percentText').innerText = Math.floor(progress) + "%";
-                // تغيير الجملة حسب نسبة التقدم
-                if(progress > pIndex * 15 && pIndex < phrases.length) {
+        let pIndex = 0, progress = 0;
+        await new Promise(resolve => {
+            const interval = setInterval(() => {
+                progress += 4;
+                bar.style.width = Math.min(progress, 100) + "%";
+                document.getElementById('percentText').innerText = Math.min(Math.floor(progress), 100) + "%";
+                if (progress > pIndex * 17 && pIndex < phrases.length) {
                     statusText.innerText = `${task.surah_ar}: ${phrases[pIndex]}`;
                     pIndex++;
                 }
-            }
-        }, 900);
-
-        try {
-    const response = await fetch('/generate', { 
-        method: 'POST', 
-        headers: {'Content-Type': 'application/json'}, 
-        body: JSON.stringify(task) 
-    });
-
-    const result = await response.json();
-    clearInterval(interval);
-
-    if(result.status === 'success') {
-        produced.push(result.file_name);
-        bar.style.width = "100%";
-        document.getElementById('percentText').innerText = "100%";
-        document.getElementById('folder-path').innerText =
-            result.full_path.substring(0, result.full_path.lastIndexOf("\\") + 1);
-    } else {
-        alert("حدث خطأ في الإنتاج: " + (result.message || "خطأ غير معروف"));
-        statusText.innerText = "❌ توقف الإنتاج بسبب خطأ";
-        statusIcon.className = "fas fa-times-circle";
-        return; // يوقف باقي الـ batch
+                if (progress >= 100) { clearInterval(interval); resolve(); }
+            }, 90);
+        });
     }
 
-} catch (e) {
-    clearInterval(interval);
-    alert("حدث خطأ في الاتصال بالسيرفر");
-    statusText.innerText = "❌ توقف الإنتاج بسبب خطأ في الاتصال";
-    statusIcon.className = "fas fa-times-circle";
-    return;
-}
-    }
-
-    statusText.innerText = "تم إنتاج القائمة بالكامل بنجاح!";
-    statusIcon.className = "fas fa-check-double";
+    statusText.innerText = "انتهت المعاينة: لم يُنتج أي فيديو ولم يُكتب أي ملف.";
+    statusIcon.className = "fas fa-info-circle";
     finalRes.style.display = 'block';
-    document.getElementById('files-list').innerHTML = produced.map(n => `<li><i class="fas fa-video"></i> ${n}</li>`).join('');
+    document.getElementById('folder-path').innerText = "لا يوجد مجلد إخراج: هذا عرض تجريبي في المتصفح فقط.";
+    document.getElementById('files-list').innerHTML = batchQueue.map(t => `<li><i class="fas fa-video"></i> ${t.surah_ar} (معاينة فقط)</li>`).join('');
     btn.style.display = 'flex'; batchQueue = []; renderBatch();
 }
+
 </script>
 
 </body>
