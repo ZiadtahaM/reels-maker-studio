@@ -117,6 +117,18 @@
         }
         footer .rights { font-size: 1rem; color: #fff; font-weight: 600; }
         footer .dev { font-size: 0.9rem; color: #bbb; margin-top: 8px; }
+        /* Phone widths: stack the inline two-column rows instead of overflowing */
+        @media (max-width: 640px) {
+            html, body { overflow-x: hidden; }
+            .main-card { padding: 20px !important; width: 100% !important; margin: 18px auto !important; border-radius: 20px !important; }
+            .main-card div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
+            .main-card div[style*="display: flex; gap: 20px"] { flex-direction: column !important; gap: 12px !important; }
+            .main-card div[style*="display: flex; gap: 10px"] { flex-direction: column !important; }
+            .action-btns { flex-direction: column !important; }
+            header h2 { font-size: 1.05rem !important; line-height: 1.5; }
+            header p { font-size: 0.8rem !important; line-height: 1.6; }
+            .form-label { font-size: 1rem !important; }
+        }
     </style>
 
 <script>
